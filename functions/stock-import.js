@@ -6,7 +6,7 @@
  const fields={name:['상품명','제품명','sku명','상품이름'],barcode:['상품바코드','바코드','barcode'],productId:['외부skuid','외부sku','externalskuid'],quantity:['현재재고','현재재고수량','재고수량','현재고','수량','재고'],rowId:['인벤토리id','inventoryid','재고id'],location:['로케이션','로케이션명','location','재고위치','보관위치']};
  const clean=s=>String(s).trim().toLowerCase().replace(/[\s_()-]/g,'');
  const normalize=s=>String(s).trim().replace(/^\[로켓프레시\]\s*/,'').replace(/^(?:위드프레쉬|워드프레쉬)\s*산지직송\s*/,'').replace(/^국내산\s*/,'')
- .replace(/^남해안\s*활\s*홍가리비/,'홍가리비').replace(/^손질\s*갑오징어/,'갑오징어').replace(/^생물\s*손질\s*오징어/,'손질오징어(통)').replace(/^손질\s*오징어\s*\(해동\)/,'손질오징어(할복)').replace(/^(갑오징어\s*\d+(?:\.\d+)?(?:kg|g))\s*\(해동\)$/,'$1').replace(/\s/g,'');
+ .replace(/^남해안\s*활\s*홍가리비/,'홍가리비').replace(/^손질\s*갑오징어/,'갑오징어').replace(/^생물\s*손질\s*오징어/,'손질오징어(통)').replace(/^손질\s*오징어\s*\(해동\)/,'손질오징어(할복)').replace(/^(갑오징어\s*\d+(?:\.\d+)?(?:kg|g))\s*\(해동\)$/,'$1').replace(/\s*\((?:가열조리용|생식용|횟감용)\)$/,'').replace(/\s/g,'');
  function cells(text){
   if(typeof text!=='string'||text.length>200000)throw new Error('엑셀 내용은 200KB 이하로 복사하세요.');
   const data=[],row=[];let cell='',quote=false;
@@ -87,5 +87,5 @@
   if(abbreviatedIds)warnings.push('인벤토리 번호가 지수 표기로 축약되었습니다. 번호로 중복 제거하지 않고 복사한 각 행을 합산했습니다.');
   return {rows,total,itemCount:rows.length,sourceRowCount:rawRows.length,duplicateCount,pendingCount,sourceTotal,rawRows,errors,warnings,verified:errors.length===0 && rows.reduce((n,r)=>n+r.quantity,0)===total};
  }
- return {inspect,parseStock};
+ return {inspect,parseStock,normalize};
 });

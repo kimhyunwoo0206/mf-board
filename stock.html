@@ -4,8 +4,9 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-functions-compat.js"></script>
-<script src="functions/stock-import.js?v=20261006"></script>
+<script src="functions/stock-import.js?v=20261217"></script>
 <script src="stock-workbook.js?v=20261006"></script>
+<script src="stock-screen-import.js?v=20261217"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#17212b;font:16px system-ui,'Malgun Gothic',sans-serif}main{max-width:1000px;margin:auto;padding:20px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:28px;margin:0}h2{font-size:21px}nav{display:flex;gap:14px}a{color:#175caa}section,details.panel{background:white;border:1px solid #d5dce3;border-radius:12px;padding:20px;margin:16px 0}summary{cursor:pointer;font-weight:800;font-size:19px}label{display:block;font-weight:700;margin:14px 0 6px}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}input,select,textarea,button{font:inherit}input:not([type=checkbox]),select,textarea{width:100%;padding:11px;border:1px solid #aeb9c3;border-radius:7px}textarea{min-height:170px}button{border:0;border-radius:8px;padding:12px 18px;min-height:44px;background:#175caa;color:white;font-weight:750;cursor:pointer;margin:8px 4px 8px 0}button:disabled{background:#87939d;cursor:not-allowed}.secondary{background:#5b6570}.hint{font-size:14px;color:#526272;line-height:1.6}.status{white-space:pre-wrap;line-height:1.6}.error{color:#a52222}.ok{color:#166534}.metrics{display:flex;gap:24px;flex-wrap:wrap;padding:15px;background:#eef5ff;border-radius:9px}.metrics strong{font-size:26px;color:#123f6d}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:12px 8px;text-align:left;border-bottom:1px solid #dce3e9}th{background:#173e63;color:white}td:nth-child(2){font-weight:800;font-size:20px;text-align:right;white-space:nowrap}th:nth-child(2){text-align:right}.identifiers{font-size:12px;color:#526272;display:block;margin-top:4px}.pending{color:#9a6700}.check{font-weight:400;line-height:1.6;background:#eef5ff;padding:14px;border-radius:8px}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}[hidden]{display:none!important}@media(max-width:600px){main{padding:12px}.row{grid-template-columns:1fr}section,details.panel{padding:15px}td,th{padding:10px 5px;font-size:14px}.identifiers{overflow-wrap:anywhere}}
 tr.group-row td{background:#e3ebf3;color:#173e63;font-weight:800;padding:8px 10px;border-bottom:2px solid #b8c5cf}
@@ -20,13 +21,14 @@ tr.group-row td{background:#e3ebf3;color:#173e63;font-weight:800;padding:8px 10p
 <p id="recorded" class="hint"></p><p class="hint">기준 42품목을 모두 표시합니다. 수량 0이거나 엑셀에 없는 기준 품목은 재고 0으로 표시합니다. 등록된 기준 시점의 재고이며 이후 입출고는 자동 차감하지 않습니다.</p>
 <div id="stock-table" class="table-wrap"></div><p id="view-warnings" class="status hint"></p>
 </section>
-<details class="panel" id="import-panel"><summary>재고 등록 · 엑셀 복사해서 붙여넣기</summary>
-<p class="hint">쿠팡 재고 엑셀에서 제목 줄을 제외하고 <b>인벤토리부터 수량까지</b> 복사(Ctrl+C)해 아래에 붙여넣으세요(Ctrl+V). 열을 자동 연결하고 같은 SKU의 여러 재고 행을 합산합니다. 할당수량 열은 제외하세요.</p>
+<details class="panel" id="import-panel"><summary>재고 등록 · 쿠팡 재고조회 화면 복사해서 붙여넣기</summary>
+<p class="hint"><b>엑셀 없이 바로 붙여넣기:</b> 쿠팡 <b>재고조회</b>(inventory/list) 화면의 표를 제목 줄부터 마지막 행까지 드래그해 복사(Ctrl+C)하고 아래 칸에 붙여넣은 뒤(Ctrl+V) <b>재고 집계하기</b>를 누르세요. 바코드로 품목을 연결하고 같은 SKU의 여러 로케이션 행을 합산합니다. 할당수량은 빼지 않고 <b>수량</b> 열을 그대로 씁니다. 여러 페이지면 다음 페이지를 이어서 붙여넣으세요(같은 페이지를 두 번 붙여넣으면 막습니다). 화면에 전체 건수가 보이면 집계 결과의 행 수와 비교하세요.</p>
+<p class="hint">보조: 기존처럼 쿠팡 재고 엑셀에서 제목 줄을 제외하고 인벤토리부터 수량까지 복사해 붙여넣어도 됩니다(할당수량 열 제외).</p>
 <label for="registration-code">재고 등록용 번호</label><input id="registration-code" type="password" autocomplete="off" maxlength="128" placeholder="Google 로그인 없이 등록할 때 입력하세요"><p class="hint">등록용 번호를 입력하면 Google 로그인 없이 저장할 수 있습니다.</p>
 <p id="account" class="hint">등록 계정 확인 중…</p><button id="login">Google로 로그인</button><button id="logout" class="secondary" hidden>로그아웃</button>
 <div class="row"><div><label for="stock-date">재고 기준 날짜</label><input id="stock-date" type="date"></div><div><label for="stock-time">재고 기준 시간</label><input id="stock-time" type="time"></div></div>
-<label for="raw">엑셀 재고 내용</label><textarea id="raw" placeholder="제목 줄 없이 인벤토리 → 로케이션 → SKU ID → 외부 SKU ID → 등급 → 바코드 → 상품명 → 수량 범위를 붙여넣으세요."></textarea>
-<button id="inspect">붙여넣은 열 확인</button>
+<label for="raw">재고 내용 (쿠팡 재고조회 화면 표 또는 엑셀)</label><textarea id="raw" placeholder="쿠팡 재고조회 화면의 표(인벤토리 ID ~ 업체명)를 복사해 붙여넣으세요. 엑셀 복사도 됩니다."></textarea>
+<button id="inspect">재고 집계하기</button>
 <div id="mapping-panel" hidden>
 <label class="check"><input id="has-header" type="checkbox"> 첫 줄은 열 제목입니다.</label>
 <div class="row"><div><label for="col-quantity">현재재고 수량 열</label><select id="col-quantity"></select></div><div><label for="col-name">상품명 열</label><select id="col-name"></select></div></div>
@@ -34,10 +36,10 @@ tr.group-row td{background:#e3ebf3;color:#173e63;font-weight:800;padding:8px 10p
 <div class="row"><div><label for="col-barcode">바코드 열</label><select id="col-barcode"></select></div><div><label for="col-productId">외부 SKU ID 열 (내부 SKU 제외)</label><select id="col-productId"></select></div><div><label for="col-rowId">인벤토리 ID 열</label><select id="col-rowId"></select></div><div><label for="col-location">로케이션 열</label><select id="col-location"></select></div></div></details>
 <label for="expected">엑셀에 표시된 총 재고 (없으면 빈칸)</label><input id="expected" type="number" min="0" step="1">
 <p class="hint">‘할당수량’이 아닌 현재재고 수량 열을 선택하세요. 빈 재고는 0으로 처리하지 않습니다. 0재고는 그대로 표시합니다.</p>
-<button id="preview">재고 집계하기</button></div>
+<button id="preview">선택한 열로 집계하기</button></div>
 <p id="import-status" class="status" role="status"></p>
 <div id="preview-panel" hidden><h2>등록할 재고 확인</h2><p id="preview-summary" class="status"></p><div id="preview-table" class="table-wrap"></div>
-<label class="check"><input id="confirmed" type="checkbox"> 기준 날짜·시간과 품목별 수량을 엑셀과 비교했습니다.</label>
+<label class="check"><input id="confirmed" type="checkbox"> 기준 날짜·시간과 품목별 수량을 쿠팡 화면(또는 엑셀)과 비교했습니다.</label>
 <button id="save" disabled>현재고 기록 등록</button><p class="hint">이전 기록을 덮어쓰지 않고 날짜·시간별 새 기록으로 보관합니다.</p></div>
 </details></main>
 <script>
@@ -50,7 +52,7 @@ const canRegister=()=>approved()||$('registration-code').value.length>=8;
 const withCode=request=>({...request,registrationCode:$('registration-code').value});
 const kstNow=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,16);
 $('stock-date').value=kstNow().slice(0,10);$('stock-time').value=kstNow().slice(11);
-let draft=null,busy=false,loadTicket=0,current=null,currentDate='',currentId='',viewSelection={};
+let screen=null,draft=null,busy=false,loadTicket=0,current=null,currentDate='',currentId='',viewSelection={};
 function state(){ $('save').disabled=busy||!draft||!canRegister()||!$('confirmed').checked;document.querySelectorAll('#import-panel input,#import-panel select,#import-panel textarea,#inspect,#preview').forEach(el=>el.disabled=busy);$('login').disabled=busy;$('logout').disabled=busy; }
 function invalidate(){draft=null;$('preview-panel').hidden=true;$('confirmed').checked=false;state();}
 const stockGroups=[
@@ -74,7 +76,9 @@ function completeRows(rows,catalog){
  const present=new Set(),used=new Set(),byName=new Map(catalog.map(item=>[item.name,item])),display=[];
  const entry=(item,group)=>{
   used.add(item);const name=item.displayName||item.name;
-  const row=rows.find(r=>r.barcode===item.barcode||(item.productId&&r.productId===item.productId)||r.name===item.name);
+  // 이미 저장된 기록에서 상품명만으로 들어와 '신규 SKU'로 빠진 행도 기준표 이름·별칭과 맞으면 이 품목으로 표시합니다.
+  const names=[item.name,...(item.aliases||[])].map(MfStockImport.normalize);
+  const row=rows.find(r=>!present.has(r)&&(r.barcode===item.barcode||(item.productId&&r.productId===item.productId)||r.name===item.name))||rows.find(r=>!present.has(r)&&!r.barcode&&!r.productId&&names.includes(MfStockImport.normalize(r.name)));
   if(row){present.add(row);return {...row,group,name,status:'확인 완료'};}
   return {...item,group,name,quantity:0,sourceRowCount:0,status:'재고 0'};
  };
@@ -110,7 +114,7 @@ async function load(options={}){
    $('asof').textContent=current.asOf.replace('T',' ')+' 기준 재고';$('item-count').textContent=current.itemCount;$('stock-total').textContent=current.total.toLocaleString('ko-KR');
    $('recorded').textContent='등록 시각: '+new Date(current.savedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});const shown=await renderTable($('stock-table'),current.rows);$('pending-count').textContent=pendingOf(shown);$('view-warnings').textContent=cleanWarnings(current.warnings,shown).join('\n');
    $('view-status').textContent=current.id===data.latestId?'가장 최신 등록 재고입니다.':'지난 재고 기록을 보고 있습니다.';$('share').disabled=false;$('download').disabled=false;
-  }else{$('asof').textContent=data.date+' 재고';$('view-status').textContent='아직 등록된 재고가 없습니다. 재고 등록에서 엑셀 내용을 붙여넣으세요.';}
+  }else{$('asof').textContent=data.date+' 재고';$('view-status').textContent='아직 등록된 재고가 없습니다. 재고 등록에서 쿠팡 재고조회 화면을 붙여넣으세요.';}
   setLink();
  }catch(e){if(ticket===loadTicket)$('view-status').textContent='재고를 불러오지 못했습니다. 잠시 후 새로고침을 눌러 주세요.';}
 }
@@ -124,20 +128,25 @@ $('download').onclick=async()=>{
  const snapshot=current;if(!snapshot)return;
  try{const rows=completeRows(snapshot.rows,await catalogReady),bytes=MfStockWorkbook.create(snapshot,rows),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const link=document.createElement('a');link.href=url;link.download='MF_현재고_'+snapshot.asOf.replace('T','_').replace(':','-')+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('view-status').textContent='조회 중인 기준 날짜·시간의 재고 엑셀을 다운로드했습니다.';}catch(e){$('view-status').textContent=e.message||'엑셀 다운로드를 완료하지 못했습니다.';}
 };
-$('raw').addEventListener('input',()=>{invalidate();$('mapping-panel').hidden=true;$('import-status').textContent='붙여넣은 열 확인을 눌러 주세요.';});
+$('raw').addEventListener('input',()=>{invalidate();screen=null;$('mapping-panel').hidden=true;$('import-status').className='status';$('import-status').textContent='재고 집계하기를 눌러 주세요.';});
 ['stock-date','stock-time','expected','has-header','confirmed',...keys.map(k=>'col-'+k)].forEach(id=>$(id).addEventListener('change',id==='confirmed'?state:invalidate));
 $('expected').addEventListener('input',invalidate);
 $('registration-code').addEventListener('input',state);
 $('inspect').onclick=()=>{
- invalidate();try{const info=MfStockImport.inspect($('raw').value);keys.forEach(k=>{const select=$('col-'+k);select.replaceChildren();const none=document.createElement('option');none.value='-1';none.textContent=k==='quantity'?'현재재고 열 선택':'없음';select.append(none);info.headers.forEach((h,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=(i+1)+'열 · '+h;select.append(opt)});select.value=String(info.mapping[k]);});$('has-header').checked=info.hasHeader;$('mapping-panel').hidden=false;$('import-status').className='status';$('import-status').textContent=info.rowCount+'행을 찾았습니다. 현재재고 수량 열을 확인하고 재고 집계하기를 누르세요.';}catch(e){$('import-status').className='status error';$('import-status').textContent=e.message;}
+ invalidate();screen=null;try{
+  // 쿠팡 재고조회 화면 표: 인벤토리 ID·로케이션·바코드·상품명·수량만 뽑아 기존 재고 파서 형식(열 제목 포함 표)으로 바꿉니다.
+  if(MfStockScreen.looksLikeScreen($('raw').value)){const s=MfStockScreen.parseScreen($('raw').value);if(s.errors.length)throw Error(s.errors.join('\n'));screen=s;}
+  const info=MfStockImport.inspect(screen?screen.text:$('raw').value);keys.forEach(k=>{const select=$('col-'+k);select.replaceChildren();const none=document.createElement('option');none.value='-1';none.textContent=k==='quantity'?'현재재고 열 선택':'없음';select.append(none);info.headers.forEach((h,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=(i+1)+'열 · '+h;select.append(opt)});select.value=String(info.mapping[k]);});$('has-header').checked=info.hasHeader;
+  if(screen){$('mapping-panel').hidden=true;$('preview').onclick();return;}
+  $('mapping-panel').hidden=false;$('import-status').className='status';$('import-status').textContent=info.rowCount+'행을 찾았습니다(엑셀 형식). 현재재고 수량 열을 확인하고 아래 선택한 열로 집계하기를 누르세요.';}catch(e){$('import-status').className='status error';$('import-status').textContent=e.message;}
 };
 $('preview').onclick=async()=>{
- invalidate();const request={date:$('stock-date').value,time:$('stock-time').value,text:$('raw').value,hasHeader:$('has-header').checked,columns:Object.fromEntries(keys.map(k=>[k,Number($('col-'+k).value)])),expectedTotal:$('expected').value===''?null:Number($('expected').value),requestId:crypto.randomUUID()};
+ invalidate();const request={date:$('stock-date').value,time:$('stock-time').value,text:screen?screen.text:$('raw').value,hasHeader:$('has-header').checked,columns:Object.fromEntries(keys.map(k=>[k,Number($('col-'+k).value)])),expectedTotal:$('expected').value===''?null:Number($('expected').value),requestId:crypto.randomUUID()};
  busy=true;state();$('import-status').textContent='현재재고를 집계하고 검산하고 있어요…';
  try{const catalog=await catalogReady;let parsed=MfStockImport.parseStock(request.text,{...request,catalog});if(!parsed.verified)throw Error(parsed.errors.join('\n'));if(!request.date||!request.time)throw Error('재고 기준 날짜와 시간을 선택하세요.');
   if(canRegister()){const response=await write(withCode({...request,dryRun:true}));parsed=response.data;}
-  draft={request,parsed};$('preview-panel').hidden=false;const shown=await renderTable($('preview-table'),parsed.rows);$('preview-summary').textContent=request.date+' '+request.time+' 기준 · '+parsed.itemCount+'품목 / 총 '+parsed.total+'개\n원본 '+parsed.sourceRowCount+'행 합 = SKU별 합 '+parsed.total+'개\n'+cleanWarnings(parsed.warnings,shown).join('\n');
-  $('import-status').className='status ok';$('import-status').textContent=canRegister()?'집계 완료. 아래 품목과 수량을 엑셀과 비교하고 확인 칸을 체크하세요.':'집계 완료. 저장하려면 위의 재고 등록용 번호를 입력하고 아래 확인 칸을 체크하세요.';
+  draft={request,parsed};$('preview-panel').hidden=false;const shown=await renderTable($('preview-table'),parsed.rows);$('preview-summary').textContent=request.date+' '+request.time+' 기준 · '+parsed.itemCount+'품목 / 총 '+parsed.total+'개\n원본 '+parsed.sourceRowCount+'행 합 = SKU별 합 '+parsed.total+'개\n'+(screen?'쿠팡 재고조회 화면 '+screen.rowCount+'행 인식'+(screen.mode==='fixed'?' · 상품명 7열·수량 9열 고정':' · 줄이 나뉜 복사본이라 칸 순서로 읽음')+' (할당수량 합 '+screen.allocated+'개, 참고용 · 수량에서 빼지 않음)\n':'')+cleanWarnings(parsed.warnings,shown).join('\n');
+  $('import-status').className='status ok';$('import-status').textContent=canRegister()?'집계 완료. 아래 품목과 수량을 쿠팡 화면과 비교하고 확인 칸을 체크하세요.':'집계 완료. 저장하려면 위의 재고 등록용 번호를 입력하고 아래 확인 칸을 체크하세요.';
  }catch(e){$('import-status').className='status error';$('import-status').textContent=e.message;}finally{busy=false;state();}
 };
 $('save').onclick=async()=>{
