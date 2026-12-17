@@ -4,7 +4,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-functions-compat.js"></script>
-<script src="functions/stock-import.js?v=20261006"></script>
+<script src="functions/stock-import.js?v=20261217"></script>
 <script src="stock-workbook.js?v=20261006"></script>
 <script src="stock-screen-import.js?v=20261217"></script>
 <style>
@@ -76,7 +76,9 @@ function completeRows(rows,catalog){
  const present=new Set(),used=new Set(),byName=new Map(catalog.map(item=>[item.name,item])),display=[];
  const entry=(item,group)=>{
   used.add(item);const name=item.displayName||item.name;
-  const row=rows.find(r=>r.barcode===item.barcode||(item.productId&&r.productId===item.productId)||r.name===item.name);
+  // 이미 저장된 기록에서 상품명만으로 들어와 '신규 SKU'로 빠진 행도 기준표 이름·별칭과 맞으면 이 품목으로 표시합니다.
+  const names=[item.name,...(item.aliases||[])].map(MfStockImport.normalize);
+  const row=rows.find(r=>!present.has(r)&&(r.barcode===item.barcode||(item.productId&&r.productId===item.productId)||r.name===item.name))||rows.find(r=>!present.has(r)&&!r.barcode&&!r.productId&&names.includes(MfStockImport.normalize(r.name)));
   if(row){present.add(row);return {...row,group,name,status:'확인 완료'};}
   return {...item,group,name,quantity:0,sourceRowCount:0,status:'재고 0'};
  };

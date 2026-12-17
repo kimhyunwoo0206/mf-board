@@ -87,5 +87,5 @@
   if(abbreviatedIds)warnings.push('인벤토리 번호가 지수 표기로 축약되었습니다. 번호로 중복 제거하지 않고 복사한 각 행을 합산했습니다.');
   return {rows,total,itemCount:rows.length,sourceRowCount:rawRows.length,duplicateCount,pendingCount,sourceTotal,rawRows,errors,warnings,verified:errors.length===0 && rows.reduce((n,r)=>n+r.quantity,0)===total};
  }
- return {inspect,parseStock};
+ return {inspect,parseStock,normalize};
 });
