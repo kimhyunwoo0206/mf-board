@@ -61,6 +61,16 @@ test('unknown barcode stays as new SKU to check',()=>{
  const s=parseScreen(table+'\n'+row('7100000000001','672-A1-2-1','299999999','A','8809929799999','신규 상품','100000000001',4));
  const r=register(s.text);assert.equal(r.verified,true);assert.equal(r.pendingCount,1);assert.equal(r.total,119);
 });
+test('headerless 9-column copy (인벤토리 ID~수량) is read by barcode, so no item with stock shows 0',()=>{
+ const nine=rows.map(r=>r.split('\t').slice(0,9).join('\t')).join('\n');
+ assert.equal(looksLikeScreen(nine),true);
+ const s=parseScreen(nine);assert.deepEqual(s.errors,[]);assert.equal(s.total,115);
+ const r=register(s.text);assert.equal(r.pendingCount,0);assert.equal(r.total,115);
+});
+test('name-only matching ignores usage notes like (가열조리용)',()=>{
+ const r=parseStock(P+'통영 생굴 800g(가열조리용)\t3',{columns:{name:0,quantity:1},hasHeader:false,catalog});
+ assert.equal(r.pendingCount,0);assert.equal(r.rows[0].barcode,'8809929791479');
+});
 test('unrelated text is rejected',()=>{
  assert.match(parseScreen('인벤토리 ID\t유형\t로케이션').errors.join('\n'),/재고 행을 찾지 못했습니다/);
 });

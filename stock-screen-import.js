@@ -23,7 +23,9 @@
     if(!/(^|[\t\r\n"])\d{13}([\t\r\n"]|$)/.test(s))return false;
     if(SCREEN_WORDS.test(s))return true;
     // 머리글 없이 데이터만 복사한 경우: 바코드가 있는 줄의 칸 수가 엑셀 형식(9~10열)보다 많습니다.
-    return s.split(/\r?\n/).some(line=>{const c=line.split('\t');return c.length>=12&&c.some(x=>BARCODE.test(x.trim()));});
+    // 인벤토리 ID~수량(9열)만 복사한 경우도 6열 바코드·7열 상품명·9열 수량이면 화면 형식으로 읽어 바코드로 연결합니다.
+    return s.split(/\r?\n/).some(line=>{const c=line.split('\t').map(x=>x.replace(/^"+|"+$/g,'').trim());
+      return (c.length>=12&&c.some(x=>BARCODE.test(x)))||(c.length>=9&&BARCODE.test(c[5])&&!!c[6]&&!NUM.test(c[6])&&NUM.test(c[8]));});
   }
   const clean=s=>String(s).replace(/[\t\r\n"]/g,' ').replace(/\s+/g,' ').trim();
   // 고정 열(1부터): 1 인벤토리 ID · 3 로케이션 · 6 상품 바코드 · 7 상품명 · 8 LPN · 9 수량 · 10 할당수량
