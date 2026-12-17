@@ -26,10 +26,40 @@
     return s.split(/\r?\n/).some(line=>{const c=line.split('\t');return c.length>=12&&c.some(x=>BARCODE.test(x.trim()));});
   }
   const clean=s=>String(s).replace(/[\t\r\n"]/g,' ').replace(/\s+/g,' ').trim();
+  // 고정 열(1부터): 1 인벤토리 ID · 3 로케이션 · 6 상품 바코드 · 7 상품명 · 8 LPN · 9 수량 · 10 할당수량
+  const COL={rowId:0,location:2,skuId:3,grade:4,barcode:5,name:6,lpn:7,quantity:8,allocated:9};
+  // 한 줄 = 한 행으로 복사된 경우: 열 위치를 고정해 읽습니다(상품명 7열, 수량 9열).
+  function fixedLines(text){
+    const out=[];let other=false;
+    String(text).replace(/^\uFEFF/,'').split(/\r?\n/).forEach((line,i)=>{
+      const c=line.split('\t').map(x=>x.replace(/^"+|"+$/g,'').trim());
+      const hasBarcode=c.some((x,k)=>BARCODE.test(x)&&![c[k+1],c[k+2]].some(y=>y&&LOCATION.test(y)));
+      if(c.length>=9&&BARCODE.test(c[COL.barcode])&&c[COL.name]&&!NUM.test(c[COL.name]))out.push({n:i+1,c});
+      else if(hasBarcode)other=true;
+    });
+    return other?null:out;
+  }
   function parseScreen(text){
     if(typeof text!=='string'||text.length>3000000)throw new Error('붙여넣은 내용이 너무 큽니다. 나누어 붙여넣으세요.');
-    const t=tokens(text),rows=[],errors=[],seen=new Set();
-    let prevEnd=-1,duplicates=0,allocated=0;
+    const fixed=fixedLines(text);
+    return finish(fixed&&fixed.length?readFixed(fixed):readTokens(text));
+  }
+  function readFixed(lines){
+    const rows=[],errors=[];let allocated=0;
+    for(const {n,c} of lines){
+      const q=c[COL.quantity],a=c[COL.allocated]||'';
+      if(!NUM.test(q)){errors.push(n+'행: 9열(수량)이 숫자가 아닙니다 · '+clean(c[COL.name]));continue;}
+      const quantity=Number(q.replace(/,/g,''));
+      if(!Number.isSafeInteger(quantity)||quantity>10000000){errors.push(n+'행: 수량을 확인하세요.');continue;}
+      if(NUM.test(a))allocated+=Number(a.replace(/,/g,''));
+      rows.push({rowId:c[COL.rowId],location:c[COL.location],skuId:c[COL.skuId],grade:c[COL.grade],barcode:c[COL.barcode],name:clean(c[COL.name]),lpn:c[COL.lpn],quantity,line:n});
+    }
+    return {rows,errors,allocated,mode:'fixed'};
+  }
+  // 아이콘·드롭다운 때문에 한 행이 여러 줄로 쪼개져 복사된 경우에만 칸 순서로 읽습니다.
+  function readTokens(text){
+    const t=tokens(text),rows=[],errors=[];
+    let prevEnd=-1,allocated=0;
     for(let b=0;b<t.length;b++){
       // 13자리 인벤토리 ID와 구분: 인벤토리 ID 뒤에는 유형·로케이션이 오고, 바코드 뒤에는 상품명이 옵니다.
       if(!BARCODE.test(t[b].v)||[t[b+1],t[b+2]].some(x=>x&&LOCATION.test(x.v)))continue;
@@ -58,16 +88,22 @@
       const quantity=Number(qty.replace(/,/g,''));
       if(!Number.isSafeInteger(quantity)||quantity>10000000){errors.push(line+'행: 수량을 확인하세요.');continue;}
       if(alloc!==null)allocated+=Number(alloc.replace(/,/g,''))||0;
-      const key=[rowId,location,skuId,t[b].v,lpn,quantity].join('|');
-      if(rowId&&seen.has(key)){duplicates++;continue;}
-      seen.add(key);
       rows.push({rowId,location,skuId,grade,barcode:t[b].v,name:clean(nameTok.v),lpn,quantity,line});
+    }
+    return {rows,errors,allocated,mode:'tokens'};
+  }
+  function finish({rows:all,errors,allocated,mode}){
+    const rows=[],seen=new Set();let duplicates=0;
+    for(const r of all){
+      const key=[r.rowId,r.location,r.skuId,r.barcode,r.lpn,r.quantity].join('|');
+      if(r.rowId&&seen.has(key)){duplicates++;continue;}
+      seen.add(key);rows.push(r);
     }
     if(duplicates)errors.push('똑같은 재고 행이 '+duplicates+'개 중복되어 있습니다. 같은 페이지를 두 번 붙여넣지 않았는지 확인하고 다시 붙여넣으세요.');
     if(!rows.length&&!errors.length)errors.push('붙여넣은 내용에서 재고 행을 찾지 못했습니다. 쿠팡 재고조회 화면의 표(인벤토리 ID~업체명)를 복사해 붙여넣으세요.');
     const text2=['인벤토리 ID\t로케이션\t상품 바코드\t상품명\t수량',...rows.map(r=>[r.rowId,r.location,r.barcode,r.name,r.quantity].join('\t'))].join('\n');
     const total=rows.reduce((n,r)=>n+r.quantity,0);
-    return {text:text2,rows,rowCount:rows.length,total,allocated,errors};
+    return {text:text2,rows,rowCount:rows.length,total,allocated,errors,mode};
   }
   return {looksLikeScreen,parseScreen};
 });

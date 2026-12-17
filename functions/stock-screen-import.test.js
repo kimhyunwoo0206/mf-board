@@ -35,10 +35,18 @@ test('screen rows are read and summed per SKU with the existing parser, allocati
  // 화면의 SKU ID는 내부 SKU라 외부 SKU ID로 저장하지 않습니다.
  assert.ok(r.rows.every(x=>x.productId!=='203856823'));
 });
+test('one row per line is read by fixed columns: name = 7th, quantity = 9th',()=>{
+ const s=parseScreen(table);assert.equal(s.mode,'fixed');
+ // 9열에 숫자가 아닌 값이 오면 추측하지 않고 오류로 알립니다.
+ const bad=row('7100105199999','672-A1-2-2','203856823','C','8809929791066',P+'국내산 생물 뿔소라 1kg','10700000001','-');
+ assert.match(parseScreen(head+'\n'+bad).errors.join('\n'),/9열\(수량\)/);
+ // 빈 LPN 칸이 있어도 9열을 수량으로 읽습니다.
+ assert.equal(parseScreen(row('45027681117','672-A1-1-9','210121806','B','8809929791400',P+'조림용 토막 고등어 800g','',7,2)).rows[0].quantity,7);
+});
 test('cells split over lines by icons/dropdowns are still read',()=>{
  const split=rows.map(r=>r.replace(/^(\d+)\t/,'$1\n\t').replace(/\t(1\d{10,11})\t/,'\t$1\n\t')).join('\n');
  const s=parseScreen(head+'\n'+split);
- assert.deepEqual(s.errors,[]);assert.equal(s.rowCount,6);assert.equal(s.total,115);assert.equal(s.rows[4].rowId,'7100105132777');assert.equal(s.rows[4].lpn,'10718069679');
+ assert.deepEqual(s.errors,[]);assert.equal(s.mode,'tokens');assert.equal(s.rowCount,6);assert.equal(s.total,115);assert.equal(s.rows[4].rowId,'7100105132777');assert.equal(s.rows[4].lpn,'10718069679');
 });
 test('empty LPN cell still reads quantity',()=>{
  const s=parseScreen(row('45027681117','672-A1-1-9','210121806','B','8809929791400',P+'조림용 토막 고등어 800g','',7,2));
