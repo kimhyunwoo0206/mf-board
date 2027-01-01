@@ -40,3 +40,11 @@ test('other sites, cancelled and old rows are not used; a wrong file is refused'
   const r=L.apply(T.defaults(),p.trucks,today);assert.equal(r.other.length,1);assert.deepEqual(r.counts,{now:0,later:0});
   assert.throws(()=>L.parseRows([['품목','수량']],site),/제목 줄/);
 });
+test('Truck Order export uses its own column names and truck numbers',()=>{
+  const h=['요청 ID','생성 일자','생성 일자','요청 시간','팔렛수','트럭 유형','출발지','시작점 위치 코드','도착지','종점 위치 코드','차량 번호','트럭 호차','상태','출차 시각','발송 팔렛 수'];
+  const row=(id,day,hub,car,o={})=>[id,day,'2027-01-01 13:14:44',day+' 13:20:00','0.0','5T','MF34','MF34_H',hub,'X',o.plate||'',car,'SUBMITTED',o.left||'',o.plt||''];
+  const p=L.parseRows([h,row('10000012.0','2027-01-02','동탄1HUB','2.0'),row('10000011.0','2027-01-02','동탄1HUB','1.0'),row('10000010.0','2027-01-01','대구1HUB','1.0',{plate:'서울00바2222',left:'2027-01-01 13:41:00',plt:'1.0'})],site);
+  const r=L.apply(T.defaults(),p.trucks,today);
+  assert.deepEqual(r.dispatches.map(d=>[d.hub,d.car,d.ton,d.time,d.lsid]),[['동탄1HUB','2','5T','13:20','10000012'],['동탄1HUB','1','5T','13:20','10000011']]);
+  assert.deepEqual(r.reports.map(x=>[x.hub,x.plate,x.time,x.plt]),[['대구1HUB','2222','13:41','1']]);
+});
