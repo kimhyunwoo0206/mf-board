@@ -25,7 +25,7 @@ MF34(위드프레쉬B 사천)
 8.차량바코드 : 0100000002
 ■DAWN WAVE 2 출고 요청 드립니다.`;
 const dispatch=`@동원 담당자님
-명일 진행되는 Mobile Flex 배차 요청드립니다.
+1월 2일(토) 진행되는 Mobile Flex 배차 요청드립니다.
 MF34(사천_위드프레쉬B)
 주소 : 테스트시 테스트길 1
 담당자 : 홍길동 / 010-0000-0000
@@ -40,7 +40,7 @@ LSID : 10000002`;
 test('both messages round-trip exactly, including when pasted together',()=>{
   const p=T.parse(report+'\n\n'+dispatch),c={...T.defaults().common,...p.common};
   assert.equal(p.reports.length,2);assert.equal(p.dispatches.length,2);
-  assert.equal(T.reportsText(p.reports,c),report);assert.equal(T.dispatchText(p.dispatches,c),dispatch);
+  assert.equal(T.reportsText(p.reports,c),report);assert.equal(T.dispatchText(p.dispatches,c,'2027-01-02'),dispatch);
   const q=T.parse(dispatch+'\n'+report);assert.deepEqual(q.reports,p.reports);assert.deepEqual(q.dispatches,p.dispatches);
 });
 test('variant spacing from notepad and chat is read',()=>{
