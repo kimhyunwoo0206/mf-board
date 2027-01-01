@@ -6,6 +6,7 @@
 <title>MF 팀즈 전달문</title>
 <script src="teams-message.js"></script>
 <script src="ls-truck-import.js"></script>
+<script src="linehaul-slip.js"></script>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4f6f8;color:#17212b;margin:0}
 main{max-width:1100px;margin:auto;padding:16px}section,details{background:#fff;border:1px solid #d5dce3;border-radius:12px;padding:18px;margin:14px 0}
@@ -27,9 +28,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;border-radius
 <main>
 <div class="top"><h1>MF 팀즈 전달문</h1><a href="index.html">작업지시서로</a></div>
 <p class="hint">입력한 값은 <b>이 PC의 브라우저에만</b> 저장됩니다(서버 저장 없음). 날짜가 바뀌면 차량번호·바코드·LSID처럼 매일 바뀌는 칸은 자동으로 비워집니다.</p>
-<section id="ls-box"><h2>쿠팡 LS 엑셀로 채우기</h2>
-<p class="hint">LS에서 내려받은 <b>Truck Order Tracking</b>(오늘 출고)과 <b>Truck Order</b>(내일 배차) 엑셀을 고르거나 여기로 끌어다 놓으세요. 두 개를 한꺼번에 넣어도 됩니다. <b>오늘</b> 차량은 ① 출차 보고의 차량번호로, <b>내일</b> 차량은 ② 배차 요청의 LSID·차량 크기·시간으로 들어갑니다. BOX, 기사 전화번호, 차량바코드는 엑셀에 없어 직접 넣어야 하고, PLT와 출차시간은 엑셀에 값이 있을 때만 채워집니다.</p>
-<input id="ls-file" type="file" multiple accept=".xlsx" aria-label="LS 엑셀 파일"><p id="ls-status" class="status" role="status"></p></section>
+<section id="ls-box"><h2>쿠팡 LS 파일로 채우기</h2>
+<p class="hint">아래 파일을 고르거나 여기로 끌어다 놓으세요. 여러 개를 한꺼번에 넣어도 됩니다.<br>
+<b>① 출차 보고:</b> 간선출차확인서 PDF(LinehaulSlip) → 센터, 차량번호, 기사 전화번호, 차량바코드<br>
+<b>② 명일 배차 요청:</b> Truck Order 엑셀 → LSID, 차량 크기, 시간<br>
+PLT, BOX, 출차시간은 직접 넣어 주세요.</p>
+<input id="ls-file" type="file" multiple accept=".xlsx,.pdf" aria-label="LS 파일"><p id="ls-status" class="status" role="status"></p></section>
 <details id="import-box"><summary>예전에 보낸 글 붙여넣어 채우기</summary>
 <p class="hint">메모장이나 팀즈에 있던 출차 보고·배차 요청 글을 그대로 붙여넣으면 아래 칸이 채워집니다. 두 글을 함께 붙여넣어도 됩니다. LS 표를 제목 줄까지 복사해 붙여넣어도 됩니다.</p>
 <textarea id="import-text" aria-label="예전에 보낸 글"></textarea><div class="btns"><button id="import" type="button">칸 채우기</button></div><p id="import-status" class="status" role="status"></p></details>
@@ -112,9 +116,22 @@ function applyLs(grid){
   if(p.skipped.length)ln.push('제외: '+p.skipped.join(', '));
   return ln.join('\n');
 }
+let pdfjs=null;
+async function readSlips(file){
+  if(!pdfjs){const m=await import('./pdfjs/pdf.min.mjs');m.GlobalWorkerOptions.workerSrc='./pdfjs/pdf.worker.min.mjs';pdfjs=m}
+  const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,verbosity:0}),doc=await task.promise,slips=[];
+  try{for(let n=1;n<=doc.numPages;n++){const c=await(await doc.getPage(n)).getTextContent(),p=MfSlip.parsePage(c.items.filter(i=>'str' in i).map(i=>({str:i.str,x:i.transform[4],y:i.transform[5]})));if(p)slips.push(p)}}finally{task.destroy()}
+  if(!slips.length)throw new Error('간선출차확인서 글자를 찾지 못했습니다. 스캔·사진이 아닌 LS에서 내려받은 PDF를 넣어 주세요.');
+  return slips;
+}
+function applySlips(slips){
+  rollDay();
+  const r=MfSlip.apply(state.reports,slips,today(),state.common.site);state.reports=r.reports;render();
+  return [r.filled.length?'① 출차 보고: '+r.filled.join(', ')+' 채웠습니다.':'',r.skipped.length?'넣지 않음: '+r.skipped.join(', '):''].filter(Boolean).join('\n');
+}
 async function readLs(files){
-  const out=[];
-  for(const file of files){try{out.push(applyLs(await MfLsTruck.readXlsx(await file.arrayBuffer())))}catch(e){out.push(file.name+' 읽지 못했습니다: '+e.message)}}
+  const out=[];if(files.length)$('ls-status').textContent='읽는 중…';
+  for(const file of files){try{out.push(/\.pdf$/i.test(file.name)?applySlips(await readSlips(file)):applyLs(await MfLsTruck.readXlsx(await file.arrayBuffer())))}catch(e){out.push(file.name+' 읽지 못했습니다: '+e.message)}}
   if(out.length)$('ls-status').textContent=out.join('\n');$('ls-file').value='';
 }
 $('ls-file').addEventListener('change',e=>readLs([...e.target.files]));

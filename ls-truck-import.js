@@ -67,7 +67,9 @@
   }
   function merge(rows,trucks,make,keys){
     const left=[...rows];
-    const out=numbered(trucks).map(t=>{const i=left.findIndex(r=>s(r.hub)===t.hub&&s(r.car)===t.car);return make(t,i<0?null:left.splice(i,1)[0])});
+    // 차량번호가 같은 칸을 먼저 찾습니다. 호차 순서가 달라도 기사 번호·바코드가 그 차량에 남습니다.
+    const plates=new Set(trucks.map(t=>t.plate).filter(Boolean));
+    const out=numbered(trucks).map(t=>{let i=left.findIndex(r=>s(r.plate)&&s(r.hub)===t.hub&&s(r.plate)===t.plate);if(i<0)i=left.findIndex(r=>s(r.hub)===t.hub&&s(r.car)===t.car&&!plates.has(s(r.plate)));return make(t,i<0?null:left.splice(i,1)[0])});
     // 표에 없는 차량은 직접 넣은 값이 있을 때만 남깁니다.
     return out.concat(left.filter(r=>keys.some(k=>s(r[k]))));
   }
@@ -79,7 +81,7 @@
       const row={...(old||Teams.newReport(t.hub,t.car))};
       // 차량이 바뀌었으면 앞 차량의 기사 번호와 바코드를 남기지 않습니다.
       if(s(row.plate)&&t.plate&&s(row.plate)!==t.plate){row.phone='';row.barcode=''}
-      if(t.plate)row.plate=t.plate;if(t.left)row.time=t.left;if(t.plt)row.plt=t.plt;return row;
+      row.car=t.car;if(t.plate)row.plate=t.plate;if(t.left)row.time=t.left;if(t.plt)row.plt=t.plt;return row;
     },['plate','plt','time','phone','note','box','barcode']);
     const dispatches=!later.length?state.dispatches:merge(state.dispatches,later,(t,old)=>({...(old||Teams.newDispatch(t.hub,t.kind)),car:t.car,ton:t.ton||(old?old.ton:''),time:t.dock,lsid:t.lsid}),['lsid']);
     return {reports,dispatches,counts:{now:now.length,later:later.length},other};
