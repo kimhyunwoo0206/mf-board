@@ -1,6 +1,6 @@
 'use strict';
-// 팀즈 전달문(출차 보고 · 명일 배차 요청)을 만들고, 예전에 보낸 글을 다시 입력칸으로 읽습니다.
-// 저장소가 공개될 수 있으므로 전화번호·차량바코드·주소 같은 실제 값은 이 파일에 넣지 않습니다.
+// 팀즈 전달문(출차 보고 · 배차 요청)을 만들고, 예전에 보낸 글을 다시 입력칸으로 읽습니다.
+// 회사 주소와 담당자 연락처는 김부장 요청으로 기본값에 넣었습니다(2027-01-01). 기사님 전화번호·차량바코드는 넣지 않습니다.
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.MfTeams=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
   const s=v=>String(v??'').trim();
   const unit=(v,u)=>s(v)?s(v)+u:'';
@@ -11,7 +11,7 @@
   const newReport=(hub='',car='1')=>({hub,car,closed:true,plate:'',plt:'',time:'',phone:'',note:'',kind:'일반',box:'',barcode:''});
   const newDispatch=(hub='',kind='일반',time='')=>({hub,kind,car:'1',ton:'5T',count:'1',time,lsid:''});
   const defaults=()=>({
-    common:{site:'MF34(위드프레쉬B 사천)',wave:'DAWN WAVE 2',to:'동원',dispatchSite:'MF34(사천_위드프레쉬B)',address:'',manager:'',managerPhone:''},
+    common:{site:'MF34(위드프레쉬B 사천)',wave:'DAWN WAVE 2',to:'동원',dispatchSite:'MF34(사천_위드프레쉬B)',address:'경상남도 사천시 청송길 34-60',manager:'김현우',managerPhone:'010-5260-8541'},
     reports:[newReport('동탄1HUB'),newReport('대구1HUB')],
     dispatches:[newDispatch('동탄1HUB','일반','13:20'),newDispatch('대구1HUB','간선','13:30')]
   });
@@ -28,8 +28,14 @@
       line(s(r.kind)||'일반',unit(r.box,'BOX')),line('8.차량바코드',s(r.barcode)),'■'+s(c.wave)+' 출고 요청 드립니다.'].join('\n');
   }
   const reportsText=(rows,c)=>rows.map(r=>reportText(r,c)).join('\n');
-  function dispatchText(rows,c){
-    const head=['@'+s(c.to)+' 담당자님','명일 진행되는 Mobile Flex 배차 요청드립니다.',s(c.dispatchSite),line('주소',s(c.address)),line('담당자',[s(c.manager),phone(c.managerPhone)].filter(Boolean).join(' / '))];
+  // 2027-01-02 → 1월 2일(토)
+  function dateLabel(v){
+    const m=s(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m?+m[2]+'월 '+ +m[3]+'일('+'일월화수목금토'[new Date(Date.UTC(+m[1],m[2]-1,+m[3])).getUTCDay()]+')':'';
+  }
+  const nextDay=day=>new Date(Date.parse(day+'T00:00:00Z')+864e5).toISOString().slice(0,10);
+  function dispatchText(rows,c,date){
+    const head=['@'+s(c.to)+' 담당자님',(dateLabel(date)+' 진행되는 Mobile Flex 배차 요청드립니다.').trim(),s(c.dispatchSite),line('주소',s(c.address)),line('담당자',[s(c.manager),phone(c.managerPhone)].filter(Boolean).join(' / '))];
     const cars=rows.map(d=>['',s(d.hub)+(s(d.kind)?'('+s(d.kind)+')':''),line('차량','['+unit(d.car,'호')+'] '+[s(d.ton),unit(d.count,'대'),s(d.time)].filter(Boolean).join(' / ')),line('LSID',s(d.lsid))]);
     return head.concat(...cars).join('\n');
   }
@@ -48,7 +54,7 @@
   }
   const INT=/^\d+$/,TIME=/^([01]?\d|2[0-3]):[0-5]\d$/,MOBILE=/^01\d-?\d{3,4}-?\d{4}$/;
   const checkReports=rows=>check(rows,[['hub','센터'],['car','호차',INT],['plate','차량번호'],['plt','PLT',INT],['time','출차시간',TIME],['phone','기사 전화번호',MOBILE],['box','BOX',INT],['barcode','차량바코드',INT]],[['plate','차량번호'],['barcode','차량바코드']]);
-  const checkDispatches=(rows,c)=>[['address','주소'],['manager','담당자'],['managerPhone','담당자 전화번호']].filter(([k])=>!s(c[k])).map(([,l])=>l+' 빈칸').concat(
+  const checkDispatches=(rows,c,date)=>(dateLabel(date)?[]:['배차 날짜 빈칸']).concat([['address','주소'],['manager','담당자'],['managerPhone','담당자 전화번호']].filter(([k])=>!s(c[k])).map(([,l])=>l+' 빈칸'),
     check(rows,[['hub','센터'],['car','호차',INT],['ton','차량 크기'],['count','대수',INT],['time','시간',TIME],['lsid','LSID',INT]],[['lsid','LSID']]));
 
   // 메모장·팀즈에 있던 기존 글을 읽습니다. 알아본 항목만 돌려줍니다.
@@ -83,5 +89,5 @@
     }
     return {common,reports,dispatches};
   }
-  return {phone,newReport,newDispatch,defaults,clearReports,clearDispatches,reportText,reportsText,dispatchText,checkReports,checkDispatches,parse};
+  return {phone,newReport,newDispatch,defaults,clearReports,clearDispatches,reportText,reportsText,dateLabel,nextDay,dispatchText,checkReports,checkDispatches,parse};
 });

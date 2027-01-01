@@ -48,3 +48,10 @@ test('Truck Order export uses its own column names and truck numbers',()=>{
   assert.deepEqual(r.dispatches.map(d=>[d.hub,d.car,d.ton,d.time,d.lsid]),[['동탄1HUB','2','5T','13:20','10000012'],['동탄1HUB','1','5T','13:20','10000011']]);
   assert.deepEqual(r.reports.map(x=>[x.hub,x.plate,x.time,x.plt]),[['대구1HUB','2222','13:41','1']]);
 });
+test('dispatch date comes from the sheet, using the nearest future day',()=>{
+  const at=d=>two.slice(1).map(r=>r.map(v=>v.replace('2027-01-01',d)));
+  const r=L.apply({...T.defaults(),dispatchDate:'2027-01-02'},L.parseRows([head,...at('2027-01-05'),...at('2027-01-04')],site).trucks,today);
+  assert.equal(r.dispatchDate,'2027-01-04');assert.equal(T.dateLabel(r.dispatchDate),'1월 4일(월)');assert.equal(r.counts.later,2);assert.equal(r.other.length,2);
+  assert.equal(L.apply({...T.defaults(),dispatchDate:'2027-01-02'},[],today).dispatchDate,'2027-01-02');
+  assert.equal(T.nextDay('2026-12-31'),'2027-01-01');
+});

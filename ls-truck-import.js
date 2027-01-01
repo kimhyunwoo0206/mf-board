@@ -73,9 +73,9 @@
     // 표에 없는 차량은 직접 넣은 값이 있을 때만 남깁니다.
     return out.concat(left.filter(r=>keys.some(k=>s(r[k]))));
   }
-  // 접안요청(요청 시간) 날짜가 오늘이면 출차 보고, 내일이면 명일 배차 요청에 넣습니다.
+  // 접안요청(요청 시간) 날짜가 오늘이면 출차 보고, 그 뒤 가장 가까운 날짜면 배차 요청에 넣습니다.
   function apply(state,trucks,today){
-    const next=new Date(Date.parse(today+'T00:00:00Z')+864e5).toISOString().slice(0,10);
+    const next=trucks.map(t=>t.date).filter(d=>d>today).sort()[0]||'';
     const now=trucks.filter(t=>t.date===today),later=trucks.filter(t=>t.date===next),other=trucks.filter(t=>t.date!==today&&t.date!==next);
     const reports=!now.length?state.reports:merge(state.reports,now,(t,old)=>{
       const row={...(old||Teams.newReport(t.hub,t.car))};
@@ -83,8 +83,10 @@
       if(s(row.plate)&&t.plate&&s(row.plate)!==t.plate){row.phone='';row.barcode=''}
       row.car=t.car;if(t.plate)row.plate=t.plate;if(t.left)row.time=t.left;if(t.plt)row.plt=t.plt;return row;
     },['plate','plt','time','phone','note','box','barcode']);
-    const dispatches=!later.length?state.dispatches:merge(state.dispatches,later,(t,old)=>({...(old||Teams.newDispatch(t.hub,t.kind)),car:t.car,ton:t.ton||(old?old.ton:''),time:t.dock,lsid:t.lsid}),['lsid']);
-    return {reports,dispatches,counts:{now:now.length,later:later.length},other};
+    // Truck Order 엑셀에는 일반·간선 구분이 없어 같은 센터의 기존 칸이나 기본값을 따릅니다.
+    const kindOf=hub=>([...state.dispatches,...Teams.defaults().dispatches].find(d=>s(d.hub)===hub&&s(d.kind))||{kind:'일반'}).kind;
+    const dispatches=!later.length?state.dispatches:merge(state.dispatches,later,(t,old)=>({...(old||Teams.newDispatch(t.hub,t.kind||kindOf(t.hub))),car:t.car,ton:t.ton||(old?old.ton:''),time:t.dock,lsid:t.lsid}),['lsid']);
+    return {reports,dispatches,dispatchDate:next||state.dispatchDate,counts:{now:now.length,later:later.length},other};
   }
   return {readXlsx,readTable,looksLikeLs,parseRows,apply};
 });

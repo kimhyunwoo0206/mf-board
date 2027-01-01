@@ -31,16 +31,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;border-radius
 <section id="ls-box"><h2>쿠팡 LS 파일로 채우기</h2>
 <p class="hint">아래 파일을 고르거나 여기로 끌어다 놓으세요. 여러 개를 한꺼번에 넣어도 됩니다.<br>
 <b>① 출차 보고:</b> 간선출차확인서 PDF(LinehaulSlip) → 센터, 차량번호, 기사 전화번호, 차량바코드<br>
-<b>② 명일 배차 요청:</b> Truck Order 엑셀 → LSID, 차량 크기, 시간<br>
+<b>② 배차 요청:</b> Truck Order 엑셀 → 배차 날짜, LSID, 차량 크기, 시간<br>
 PLT, BOX, 출차시간은 직접 넣어 주세요.</p>
 <input id="ls-file" type="file" multiple accept=".xlsx,.pdf" aria-label="LS 파일"><p id="ls-status" class="status" role="status"></p></section>
 <details id="import-box"><summary>예전에 보낸 글 붙여넣어 채우기</summary>
 <p class="hint">메모장이나 팀즈에 있던 출차 보고·배차 요청 글을 그대로 붙여넣으면 아래 칸이 채워집니다. 두 글을 함께 붙여넣어도 됩니다. LS 표를 제목 줄까지 복사해 붙여넣어도 됩니다.</p>
 <textarea id="import-text" aria-label="예전에 보낸 글"></textarea><div class="btns"><button id="import" type="button">칸 채우기</button></div><p id="import-status" class="status" role="status"></p></details>
-<details id="common-box"><summary>고정 정보 (주소·담당자 등, 처음 한 번만)</summary><div id="common" class="grid" style="margin-top:12px"></div></details>
+<details id="common-box"><summary>고정 정보 (주소·담당자 등, 바뀔 때만 수정)</summary><div id="common" class="grid" style="margin-top:12px"></div></details>
 <section><h2>① 출차 보고</h2><div class="cols"><div><div id="reports"></div><div class="btns"><button id="add-report" type="button">차량 추가</button><button id="clear-report" type="button">매일 바뀌는 칸 비우기</button></div></div>
 <div><p id="report-warn" class="warn"></p><pre id="report-out"></pre><button id="copy-report" class="main" type="button">출차 보고 전체 복사</button></div></div></section>
-<section><h2>② 명일 배차 요청</h2><div class="cols"><div><div id="dispatches"></div><div class="btns"><button id="add-dispatch" type="button">차량 추가</button><button id="clear-dispatch" type="button">LSID 비우기</button></div></div>
+<section><h2>② 배차 요청</h2><div class="cols"><div><label style="margin-bottom:12px">배차 날짜<input id="dispatch-date" type="date"></label><div id="dispatches"></div><div class="btns"><button id="add-dispatch" type="button">차량 추가</button><button id="clear-dispatch" type="button">LSID 비우기</button></div></div>
 <div><p id="dispatch-warn" class="warn"></p><pre id="dispatch-out"></pre><button id="copy-dispatch" class="main" type="button">배차 요청 복사</button></div></div></section>
 </main>
 <script>
@@ -52,14 +52,14 @@ const REPORT=[['hub','센터'],['car','호차'],['closed','마감'],['plate','�
 const DISPATCH=[['hub','센터'],['kind','구분'],['car','호차'],['ton','차량 크기'],['count','대수'],['time','시간'],['lsid','LSID']];
 let state=load();
 function load(){
-  const base={...MfTeams.defaults(),date:today()};
-  try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.reports)&&Array.isArray(v.dispatches))return {...base,...v,common:{...base.common,...v.common}};}catch(e){}
+  const base={...MfTeams.defaults(),date:today(),dispatchDate:MfTeams.nextDay(today())};
+  try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.reports)&&Array.isArray(v.dispatches))return {...base,...v,common:{...base.common,...Object.fromEntries(Object.entries(v.common||{}).filter(([,x])=>x))}};}catch(e){}
   return base;
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 function rollDay(){
   if(state.date===today())return false;
-  state.date=today();state.reports=MfTeams.clearReports(state.reports);state.dispatches=MfTeams.clearDispatches(state.dispatches);save();return true;
+  state.date=today();state.dispatchDate=MfTeams.nextDay(state.date);state.reports=MfTeams.clearReports(state.reports);state.dispatches=MfTeams.clearDispatches(state.dispatches);save();return true;
 }
 function field(obj,[key,label]){
   const l=document.createElement('label'),i=document.createElement('input');
@@ -84,12 +84,13 @@ function cars(box,rows,fields,copyText){
   }));
 }
 function render(){
+  $('dispatch-date').value=state.dispatchDate;
   $('common').replaceChildren(...COMMON.map(f=>field(state.common,f)));
   cars($('reports'),state.reports,REPORT,r=>MfTeams.reportText(r,state.common));cars($('dispatches'),state.dispatches,DISPATCH);update();
 }
 function update(){
-  $('report-out').textContent=MfTeams.reportsText(state.reports,state.common);$('dispatch-out').textContent=MfTeams.dispatchText(state.dispatches,state.common);
-  $('report-warn').textContent=MfTeams.checkReports(state.reports).join('\n');$('dispatch-warn').textContent=MfTeams.checkDispatches(state.dispatches,state.common).join('\n');save();
+  $('report-out').textContent=MfTeams.reportsText(state.reports,state.common);$('dispatch-out').textContent=MfTeams.dispatchText(state.dispatches,state.common,state.dispatchDate);
+  $('report-warn').textContent=MfTeams.checkReports(state.reports).join('\n');$('dispatch-warn').textContent=MfTeams.checkDispatches(state.dispatches,state.common,state.dispatchDate).join('\n');save();
 }
 async function copy(text,btn){
   let ok=false;
@@ -99,7 +100,8 @@ async function copy(text,btn){
   const old=btn.dataset.label||(btn.dataset.label=btn.textContent);btn.textContent=ok?'복사됨':'복사 실패. 글을 직접 선택해 복사하세요';setTimeout(()=>{btn.textContent=old},1800);
 }
 $('copy-report').addEventListener('click',e=>copy(MfTeams.reportsText(state.reports,state.common),e.currentTarget));
-$('copy-dispatch').addEventListener('click',e=>copy(MfTeams.dispatchText(state.dispatches,state.common),e.currentTarget));
+$('copy-dispatch').addEventListener('click',e=>copy(MfTeams.dispatchText(state.dispatches,state.common,state.dispatchDate),e.currentTarget));
+$('dispatch-date').addEventListener('change',e=>{state.dispatchDate=e.target.value;update()});
 $('add-report').addEventListener('click',()=>{state.reports.push(MfTeams.newReport('',''));render()});
 $('add-dispatch').addEventListener('click',()=>{state.dispatches.push(MfTeams.newDispatch());render()});
 $('clear-report').addEventListener('click',()=>{if(confirm('출차 보고의 차량번호·수량·시간·전화번호·바코드를 비울까요?')){state.reports=MfTeams.clearReports(state.reports);render()}});
@@ -107,12 +109,12 @@ $('clear-dispatch').addEventListener('click',()=>{state.dispatches=MfTeams.clear
 function applyLs(grid){
   rollDay();
   const p=MfLsTruck.parseRows(grid,state.common.site),r=MfLsTruck.apply(state,p.trucks,today());
-  state.reports=r.reports;state.dispatches=r.dispatches;render();
+  state.reports=r.reports;state.dispatches=r.dispatches;state.dispatchDate=r.dispatchDate;render();
   const ln=[];
   if(r.counts.now)ln.push('① 출차 보고: 오늘 차량 '+r.counts.now+'대를 채웠습니다.');
-  if(r.counts.later)ln.push('② 배차 요청: 내일 차량 '+r.counts.later+'대를 채웠습니다.');
-  if(!r.counts.now&&!r.counts.later)ln.push('오늘이나 내일 차량이 없어 아무것도 바꾸지 않았습니다.');
-  if(r.other.length)ln.push('오늘·내일이 아닌 차량 '+r.other.length+'대는 넣지 않았습니다: '+r.other.map(t=>t.date+' '+t.hub).join(', '));
+  if(r.counts.later)ln.push('② 배차 요청: '+MfTeams.dateLabel(r.dispatchDate)+' 차량 '+r.counts.later+'대를 채웠습니다.');
+  if(!r.counts.now&&!r.counts.later)ln.push('오늘이나 그 뒤 날짜의 차량이 없어 아무것도 바꾸지 않았습니다.');
+  if(r.other.length)ln.push('날짜가 다른 차량 '+r.other.length+'대는 넣지 않았습니다: '+r.other.map(t=>t.date+' '+t.hub).join(', '));
   if(p.skipped.length)ln.push('제외: '+p.skipped.join(', '));
   return ln.join('\n');
 }
@@ -148,7 +150,7 @@ $('import').addEventListener('click',()=>{
 // 화면을 켜 둔 채 날짜가 바뀌어도 어제 값이 남지 않게 합니다.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&rollDay())render()});
 window.addEventListener('focus',()=>{if(rollDay())render()});
-rollDay();if(!state.common.address)$('import-box').open=true;render();
+rollDay();render();
 </script>
 </body>
 </html>
