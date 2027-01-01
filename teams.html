@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MF 팀즈 전달문</title>
 <script src="teams-message.js"></script>
+<script src="ls-truck-import.js"></script>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4f6f8;color:#17212b;margin:0}
 main{max-width:1100px;margin:auto;padding:16px}section,details{background:#fff;border:1px solid #d5dce3;border-radius:12px;padding:18px;margin:14px 0}
@@ -18,7 +19,7 @@ label.check{display:flex;align-items:center;gap:6px;padding-top:24px}label.check
 button{border:1px solid #175caa;border-radius:8px;padding:10px 14px;background:#fff;color:#175caa;font-weight:800;cursor:pointer}button.main{background:#175caa;color:#fff;width:100%;padding:14px;font-size:1.05rem}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns button{padding:7px 11px;font-size:.9rem}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;border-radius:8px;padding:12px;margin:0 0 10px;font:inherit;line-height:1.5}
-.warn{color:#8a5a00;font-weight:700;white-space:pre-wrap;margin:0 0 10px}.warn:empty{display:none}.hint{font-size:.9rem;color:#526272;line-height:1.45}.status{font-weight:800;min-height:1.4em;margin:8px 0 0}
+.warn{color:#8a5a00;font-weight:700;white-space:pre-wrap;margin:0 0 10px}.warn:empty{display:none}.hint{font-size:.9rem;color:#526272;line-height:1.45}.status{white-space:pre-wrap;font-weight:800;min-height:1.4em;margin:8px 0 0}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -26,8 +27,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;border-radius
 <main>
 <div class="top"><h1>MF 팀즈 전달문</h1><a href="index.html">작업지시서로</a></div>
 <p class="hint">입력한 값은 <b>이 PC의 브라우저에만</b> 저장됩니다(서버 저장 없음). 날짜가 바뀌면 차량번호·바코드·LSID처럼 매일 바뀌는 칸은 자동으로 비워집니다.</p>
+<section id="ls-box"><h2>쿠팡 LS 엑셀로 채우기</h2>
+<p class="hint">LS <b>Truck Order Tracking</b>에서 내려받은 엑셀을 고르거나 여기로 끌어다 놓으세요. 접안요청이 <b>오늘</b>인 차량은 ① 출차 보고의 차량번호로, <b>내일</b>인 차량은 ② 배차 요청의 LSID·차량 크기·시간으로 들어갑니다. PLT, BOX, 기사 전화번호, 차량바코드는 이 엑셀에 없어 직접 넣어야 합니다.</p>
+<input id="ls-file" type="file" accept=".xlsx" aria-label="LS 엑셀 파일"><p id="ls-status" class="status" role="status"></p></section>
 <details id="import-box"><summary>예전에 보낸 글 붙여넣어 채우기</summary>
-<p class="hint">메모장이나 팀즈에 있던 출차 보고·배차 요청 글을 그대로 붙여넣으면 아래 칸이 채워집니다. 두 글을 함께 붙여넣어도 됩니다.</p>
+<p class="hint">메모장이나 팀즈에 있던 출차 보고·배차 요청 글을 그대로 붙여넣으면 아래 칸이 채워집니다. 두 글을 함께 붙여넣어도 됩니다. LS 표를 제목 줄까지 복사해 붙여넣어도 됩니다.</p>
 <textarea id="import-text" aria-label="예전에 보낸 글"></textarea><div class="btns"><button id="import" type="button">칸 채우기</button></div><p id="import-status" class="status" role="status"></p></details>
 <details id="common-box"><summary>고정 정보 (주소·담당자 등, 처음 한 번만)</summary><div id="common" class="grid" style="margin-top:12px"></div></details>
 <section><h2>① 출차 보고</h2><div class="cols"><div><div id="reports"></div><div class="btns"><button id="add-report" type="button">차량 추가</button><button id="clear-report" type="button">매일 바뀌는 칸 비우기</button></div></div>
@@ -96,7 +100,29 @@ $('add-report').addEventListener('click',()=>{state.reports.push(MfTeams.newRepo
 $('add-dispatch').addEventListener('click',()=>{state.dispatches.push(MfTeams.newDispatch());render()});
 $('clear-report').addEventListener('click',()=>{if(confirm('출차 보고의 차량번호·수량·시간·전화번호·바코드를 비울까요?')){state.reports=MfTeams.clearReports(state.reports);render()}});
 $('clear-dispatch').addEventListener('click',()=>{state.dispatches=MfTeams.clearDispatches(state.dispatches);render()});
+function applyLs(grid,st){
+  rollDay();
+  const p=MfLsTruck.parseRows(grid,state.common.site),r=MfLsTruck.apply(state,p.trucks,today());
+  state.reports=r.reports;state.dispatches=r.dispatches;render();
+  const ln=[];
+  if(r.counts.now)ln.push('① 출차 보고: 오늘 차량 '+r.counts.now+'대를 채웠습니다.');
+  if(r.counts.later)ln.push('② 배차 요청: 내일 차량 '+r.counts.later+'대를 채웠습니다.');
+  else ln.push('② 배차 요청: 이 표에 내일 차량이 없어 그대로 두었습니다.');
+  if(r.other.length)ln.push('오늘·내일이 아닌 차량 '+r.other.length+'대는 넣지 않았습니다: '+r.other.map(t=>t.date+' '+t.hub).join(', '));
+  if(p.skipped.length)ln.push('제외: '+p.skipped.join(', '));
+  st.textContent=ln.join('\n');
+}
+async function readLs(file){
+  const st=$('ls-status');if(!file)return;
+  try{applyLs(await MfLsTruck.readXlsx(await file.arrayBuffer()),st)}catch(e){st.textContent='읽지 못했습니다: '+e.message}
+  $('ls-file').value='';
+}
+$('ls-file').addEventListener('change',e=>readLs(e.target.files[0]));
+$('ls-box').addEventListener('dragover',e=>e.preventDefault());
+$('ls-box').addEventListener('drop',e=>{e.preventDefault();readLs(e.dataTransfer.files[0])});
 $('import').addEventListener('click',()=>{
+  const ls=$('import-text').value;
+  if(MfLsTruck.looksLikeLs(ls)){try{applyLs(MfLsTruck.readTable(ls),$('import-status'));$('import-text').value=''}catch(e){$('import-status').textContent='읽지 못했습니다: '+e.message}return}
   const p=MfTeams.parse($('import-text').value),st=$('import-status');
   if(!p.reports.length&&!p.dispatches.length){st.textContent='출차 보고나 배차 요청 글을 찾지 못했습니다.';return}
   Object.assign(state.common,p.common);if(p.reports.length)state.reports=p.reports;if(p.dispatches.length)state.dispatches=p.dispatches;render();

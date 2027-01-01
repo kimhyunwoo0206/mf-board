@@ -1,0 +1,42 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const zlib=require('node:zlib');
+const T=require('../teams-message'),L=require('../ls-truck-import');
+// 2027-01-01 LS 엑셀의 열 이름과 값 모양입니다. 번호는 모두 가짜입니다.
+const head=['LS ID','그룹 ID','배차 상태','시작점','종점','라인 타입','차량번호','톤수','접안요청','게이트 도착 시간','도크 출발 시간','게이트 도착 시간'];
+const truck=(id,hub,plate,dock,o={})=>[id,'27FR2',o.status||'CONFIRMED',(o.from||'MF34')+'/ HUB',hub+'/ HUB','일반',plate,'5T',dock,'',o.left||'',''];
+const today='2027-01-01',site='MF34(위드프레쉬B 사천)';
+const two=[head,truck('10000002.0','동탄1HUB','경기00사1111','2027-01-01 13:20:00'),truck('10000001.0','대구1HUB','서울00바2222','2027-01-01 13:30:00')];
+function xlsx(grid){
+  const col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):'')+String.fromCharCode(65+i%26);
+  const sheet='<worksheet><sheetData>'+grid.map((r,y)=>'<row r="'+(y+1)+'">'+r.map((v,x)=>{const a='<c r="'+col(x)+(y+1)+'"';return v===''?a+'/>':/^[\d.]+$/.test(v)?a+' t="n"><v>'+v+'</v></c>':a+' t="inlineStr"><is><t>'+v.replace(/>/g,'&gt;')+'</t></is></c>'}).join('')+'</row>').join('')+'</sheetData></worksheet>';
+  const name=Buffer.from('xl/worksheets/sheet1.xml'),data=zlib.deflateRawSync(sheet),h=Buffer.alloc(30),c=Buffer.alloc(46),e=Buffer.alloc(22);
+  h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(8,8);h.writeUInt16LE(name.length,26);
+  c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(8,10);c.writeUInt32LE(data.length,20);c.writeUInt16LE(name.length,28);
+  e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(1,10);e.writeUInt32LE(30+name.length+data.length,16);
+  return Buffer.concat([h,name,data,c,name,e]);
+}
+test('today rows from the xlsx fill plates only in the departure report and keep typed values',async()=>{
+  const st=T.defaults();st.reports[1].box='38';
+  const p=L.parseRows(await L.readXlsx(xlsx(two)),site),r=L.apply(st,p.trucks,today);
+  assert.deepEqual(r.reports.map(x=>[x.hub,x.car,x.plate,x.time,x.box]),[['동탄1HUB','1','1111','',''],['대구1HUB','1','2222','','38']]);
+  assert.equal(p.trucks[0].lsid,'10000002');assert.equal(r.dispatches,st.dispatches);
+});
+test('tomorrow rows fill LSID and dock time in the dispatch request, keeping the saved 간선 label',()=>{
+  const grid=two.map(r=>r.map(v=>v.replace('2027-01-01','2027-01-02'))),text=grid.map(r=>r.join('\t')).join('\r\n');
+  assert.ok(L.looksLikeLs(text));assert.ok(!L.looksLikeLs('1. 센 터 : 동탄1HUB'));
+  const st=T.defaults(),r=L.apply(st,L.parseRows(L.readTable(text),site).trucks,today);
+  assert.deepEqual(r.dispatches.map(d=>[d.hub,d.kind,d.ton,d.time,d.lsid]),[['동탄1HUB','일반','5T','13:20','10000002'],['대구1HUB','간선','5T','13:30','10000001']]);
+  assert.equal(r.reports,st.reports);
+});
+test('second truck to a hub is numbered by dock time; a swapped truck drops the old driver',()=>{
+  const st=T.defaults();Object.assign(st.reports[0],{plate:'9999',phone:'010-0000-0009',barcode:'0100000009',box:'5'});
+  const p=L.parseRows([head,truck('3','동탄1HUB','경기00사3333','2027-01-01 15:00:00'),two[1]],site),r=L.apply(st,p.trucks,today).reports;
+  assert.deepEqual(r.map(x=>[x.hub,x.car,x.plate,x.phone,x.barcode]),[['동탄1HUB','2','3333','',''],['동탄1HUB','1','1111','','']]);
+});
+test('other sites, cancelled and old rows are not used; a wrong file is refused',()=>{
+  const p=L.parseRows([head,truck('1','동탄1HUB','가1111','2027-01-01 13:20:00',{from:'MF31'}),truck('2','동탄1HUB','가1111','2027-01-01 13:20:00',{status:'CANCELED'}),truck('3','동탄1HUB','가1111','2026-12-31 13:20:00',{left:'2026-12-31 13:41:00'})],site);
+  assert.equal(p.skipped.length,2);assert.equal(p.trucks[0].left,'13:41');
+  const r=L.apply(T.defaults(),p.trucks,today);assert.equal(r.other.length,1);assert.deepEqual(r.counts,{now:0,later:0});
+  assert.throws(()=>L.parseRows([['품목','수량']],site),/제목 줄/);
+});
